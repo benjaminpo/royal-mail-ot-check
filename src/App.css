@@ -140,12 +140,19 @@ select:focus {
 
 .ot-rates {
   margin-top: 1rem;
-  font-size: 0.9rem;
 }
 
-.ot-rates summary {
-  cursor: pointer;
+.ot-rates h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+
+.ot-rates-hint {
+  font-size: 0.85rem;
   color: var(--muted);
+  margin: 0 0 0.75rem;
 }
 
 .hours-hint {
@@ -174,6 +181,30 @@ select:focus {
 .add-shift input[type='date'],
 .add-shift input[type='time'] {
   width: 10rem;
+}
+
+.add-shift .date-picker-input {
+  width: 10rem;
+  padding: 0.5rem 0.65rem 0.5rem 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.add-shift .date-picker-input:focus {
+  outline: none;
+  border-color: var(--rm-red);
+  box-shadow: 0 0 0 2px rgba(200, 16, 46, 0.15);
+}
+
+.add-shift .react-datepicker__calendar-icon {
+  padding: 0.5rem;
+  left: 0;
+  width: 2rem;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .add-shift input[type='number'] {
@@ -334,6 +365,12 @@ select:focus {
   border-top: 1px solid var(--border);
 }
 
+.breakdown-summary {
+  font-size: 0.95rem;
+  color: var(--ink);
+  margin: 0 0 0.75rem;
+}
+
 .breakdown ul {
   list-style: none;
   margin: 0;
@@ -389,6 +426,12 @@ select:focus {
 
   input,
   select {
+    background: #1a1a1a;
+    border-color: var(--border);
+    color: var(--ink);
+  }
+
+  .add-shift .date-picker-input {
     background: #1a1a1a;
     border-color: var(--border);
     color: var(--ink);

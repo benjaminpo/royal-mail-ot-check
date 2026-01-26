@@ -4,8 +4,8 @@ A small web app to help Royal Mail staff **check for missing overtime**: compare
 
 ## Features
 
-- **Your setup**: Location (National 37h / London 36h), contracted hours, pay period (weeks), hourly rate (or derived from annual salary). **Saved automatically** in your browser so you don’t have to re‑enter it.
-- **OT multipliers**: Mon–Sat 1.4× (CWU agreement); Sunday configurable (default 1.5×).
+- **Your setup**: Location **National** (35h, £13.06/hr) or **London** (30h, £15.50/hr), contracted hours, pay period (weeks), hourly rate (or derived from annual salary). **Saved automatically** in your browser.
+- **OT multipliers**: Enhanced rate **×1.25** for any hours worked **over 40 per week** (configurable). Hours over contracted but ≤40/week at 1×.
 - **Hours worked**: Add shifts with **clock-in** and **clock-out** times (and optional unpaid break). Overnight shifts are supported. Each shift shows computed hours.
 - **Actual OT paid**: Enter the OT amount from your payslip.
 - **Missing OT**: Highlights any shortfall (expected vs actual) and approximates unpaid hours. OT-by-day breakdown when you use multiple shifts.

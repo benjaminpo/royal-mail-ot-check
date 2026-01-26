@@ -1,7 +1,10 @@
 import { useState, useMemo, useEffect } from 'react';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 import {
   calculateOT,
-  getFullTimeHours,
+  getContractedHours,
+  getDefaultHourlyRate,
   hourlyFromAnnual,
   hoursFromClock,
   type DayEntry,
@@ -19,33 +22,37 @@ interface StoredSetup {
   annualSalary: string;
   hourlyRate: string;
   periodWeeks: number;
-  monSatMult: number;
-  sundayMult: number;
+  over40Mult: number;
 }
 
 function loadSetup(): StoredSetup | null {
   try {
     const raw = localStorage.getItem(SETUP_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredSetup;
+    const parsed = JSON.parse(raw) as StoredSetup & { monSatMult?: number; sundayMult?: number };
     if (
       typeof parsed?.location !== 'string' ||
       typeof parsed?.contractedHours !== 'number' ||
-      typeof parsed?.periodWeeks !== 'number' ||
-      typeof parsed?.monSatMult !== 'number' ||
-      typeof parsed?.sundayMult !== 'number'
+      typeof parsed?.periodWeeks !== 'number'
     )
       return null;
     if (parsed.location !== 'national' && parsed.location !== 'london') return null;
+    const over40 = typeof parsed.over40Mult === 'number'
+      ? Math.max(1, Math.min(3, parsed.over40Mult))
+      : 1.25;
+    const loc = parsed.location as 'national' | 'london';
+    const savedRate = typeof parsed.hourlyRate === 'string' ? parsed.hourlyRate : '';
+    const hourlyRate = savedRate.trim()
+      ? savedRate
+      : String(getDefaultHourlyRate(loc));
     return {
-      location: parsed.location,
+      location: loc,
       contractedHours: Math.max(1, Math.min(60, parsed.contractedHours)),
       useAnnual: Boolean(parsed.useAnnual),
       annualSalary: typeof parsed.annualSalary === 'string' ? parsed.annualSalary : '',
-      hourlyRate: typeof parsed.hourlyRate === 'string' ? parsed.hourlyRate : '',
+      hourlyRate,
       periodWeeks: Math.max(0.25, Math.min(52, parsed.periodWeeks)),
-      monSatMult: Math.max(1, Math.min(3, parsed.monSatMult)),
-      sundayMult: Math.max(1, Math.min(3, parsed.sundayMult)),
+      over40Mult: over40,
     };
   } catch {
     return null;
@@ -121,17 +128,27 @@ function Results({ result }: { result: OTResult }) {
         <div className="ok-message">No overtime in this period.</div>
       ) : null}
 
-      {result.overtimeByDay.length > 0 && (
+      {(result.otPlainHours > 0 || result.otEnhancedHours > 0) && (
         <div className="breakdown">
-          <h3>OT by day</h3>
-          <ul>
-            {result.overtimeByDay.map((d) => (
-              <li key={d.date}>
-                {d.date} ({DAY_NAMES[d.dayOfWeek]}) — {d.hours.toFixed(2)}h × {d.rate} = £
-                {d.pay.toFixed(2)}
-              </li>
-            ))}
-          </ul>
+          <h3>OT breakdown</h3>
+          <p className="breakdown-summary">
+            {result.otPlainHours > 0 && (
+              <span>{result.otPlainHours.toFixed(1)}h at 1× = £{result.otPlainPay.toFixed(2)}</span>
+            )}
+            {result.otPlainHours > 0 && result.otEnhancedHours > 0 && ' · '}
+            {result.otEnhancedHours > 0 && (
+              <span>{result.otEnhancedHours.toFixed(1)}h at {result.over40Multiplier}× = £{result.otEnhancedPay.toFixed(2)}</span>
+            )}
+          </p>
+          {result.overtimeByDay.length > 0 && (
+            <ul>
+              {result.overtimeByDay.map((d) => (
+                <li key={d.date}>
+                  {d.date} ({DAY_NAMES[d.dayOfWeek]}) — {d.hours.toFixed(2)}h = £{d.pay.toFixed(2)}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>
@@ -140,13 +157,12 @@ function Results({ result }: { result: OTResult }) {
 
 const defaultSetup: StoredSetup = {
   location: 'national',
-  contractedHours: getFullTimeHours('national'),
+  contractedHours: getContractedHours('national'),
   useAnnual: false,
   annualSalary: '',
-  hourlyRate: '',
+  hourlyRate: String(getDefaultHourlyRate('national')),
   periodWeeks: 1,
-  monSatMult: 1.4,
-  sundayMult: 1.5,
+  over40Mult: 1.25,
 };
 
 function App() {
@@ -156,8 +172,7 @@ function App() {
   const [annualSalary, setAnnualSalary] = useState(() => loadSetup()?.annualSalary ?? defaultSetup.annualSalary);
   const [hourlyRate, setHourlyRate] = useState(() => loadSetup()?.hourlyRate ?? defaultSetup.hourlyRate);
   const [periodWeeks, setPeriodWeeks] = useState(() => loadSetup()?.periodWeeks ?? defaultSetup.periodWeeks);
-  const [monSatMult, setMonSatMult] = useState(() => loadSetup()?.monSatMult ?? defaultSetup.monSatMult);
-  const [sundayMult, setSundayMult] = useState(() => loadSetup()?.sundayMult ?? defaultSetup.sundayMult);
+  const [over40Mult, setOver40Mult] = useState(() => loadSetup()?.over40Mult ?? defaultSetup.over40Mult);
   const [shifts, setShifts] = useState<ShiftEntry[]>([]);
   const [newDate, setNewDate] = useState('');
   const [newClockIn, setNewClockIn] = useState('09:00');
@@ -173,10 +188,9 @@ function App() {
       annualSalary,
       hourlyRate,
       periodWeeks,
-      monSatMult,
-      sundayMult,
+      over40Mult,
     });
-  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, monSatMult, sundayMult]);
+  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult]);
 
   const hourly = useMemo(() => {
     if (useAnnual && annualSalary) {
@@ -191,11 +205,10 @@ function App() {
     () => ({
       contractedHoursPerWeek: contractedHours,
       hourlyRate: hourly,
-      monSatMultiplier: monSatMult,
-      sundayMultiplier: sundayMult,
+      over40Multiplier: over40Mult,
       location,
     }),
-    [contractedHours, hourly, monSatMult, sundayMult, location]
+    [contractedHours, hourly, over40Mult, location]
   );
 
   const dayEntries = useMemo((): DayEntry[] => {
@@ -267,11 +280,12 @@ function App() {
                 onChange={(e) => {
                   const v = e.target.value as 'national' | 'london';
                   setLocation(v);
-                  setContractedHours(getFullTimeHours(v));
+                  setContractedHours(getContractedHours(v));
+                  setHourlyRate(String(getDefaultHourlyRate(v)));
                 }}
               >
-                <option value="national">National (37h)</option>
-                <option value="london">London (36h)</option>
+                <option value="national">National (35h, £13.06)</option>
+                <option value="london">London (30h, £15.50)</option>
               </select>
             </label>
             <label>
@@ -337,33 +351,23 @@ function App() {
             )}
           </div>
 
-          <details className="ot-rates">
-            <summary>OT multipliers (Mon–Sat 1.4×, Sun configurable)</summary>
+          <div className="ot-rates">
+            <h3>OT multipliers</h3>
+            <p className="ot-rates-hint">Enhanced rate for hours over 40 per week</p>
             <div className="form-grid">
               <label>
-                <span>Mon–Sat</span>
+                <span>Over 40h/week (×)</span>
                 <input
                   type="number"
                   min={1}
                   max={3}
-                  step={0.1}
-                  value={monSatMult}
-                  onChange={(e) => setMonSatMult(parseFloat(e.target.value) || 1.4)}
-                />
-              </label>
-              <label>
-                <span>Sunday</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={3}
-                  step={0.1}
-                  value={sundayMult}
-                  onChange={(e) => setSundayMult(parseFloat(e.target.value) || 1.5)}
+                  step={0.05}
+                  value={over40Mult}
+                  onChange={(e) => setOver40Mult(parseFloat(e.target.value) || 1.25)}
                 />
               </label>
             </div>
-          </details>
+          </div>
         </section>
 
         <section className="hours-section">
@@ -372,10 +376,20 @@ function App() {
           <div className="add-shift">
             <label>
               <span>Date</span>
-              <input
-                type="date"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
+              <DatePicker
+                selected={newDate ? new Date(newDate + 'T12:00:00') : null}
+                onChange={(d: Date | null) => {
+                if (!d) { setNewDate(''); return; }
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                setNewDate(`${y}-${m}-${day}`);
+              }}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="Pick date"
+                showIcon
+                toggleCalendarOnIconClick
+                className="date-picker-input"
                 aria-label="Date"
               />
             </label>
