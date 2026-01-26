@@ -1,4 +1,4 @@
-# Royal Mail OT Calculator
+# Royal Mail OT Check
 
 A small web app to help Royal Mail staff check for **missing overtime**: compare the overtime you’re owed (from hours worked) with the OT actually paid on your payslip.
 
