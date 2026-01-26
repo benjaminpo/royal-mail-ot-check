@@ -23,6 +23,7 @@ interface StoredSetup {
   hourlyRate: string;
   periodWeeks: number;
   over40Mult: number;
+  breakMinutes: number;
 }
 
 function loadSetup(): StoredSetup | null {
@@ -40,6 +41,9 @@ function loadSetup(): StoredSetup | null {
     const over40 = typeof parsed.over40Mult === 'number'
       ? Math.max(1, Math.min(3, parsed.over40Mult))
       : 1.25;
+    const breakMins = typeof parsed.breakMinutes === 'number'
+      ? Math.max(0, Math.min(480, parsed.breakMinutes))
+      : 0;
     const loc = parsed.location as 'national' | 'london';
     const savedRate = typeof parsed.hourlyRate === 'string' ? parsed.hourlyRate : '';
     const hourlyRate = savedRate.trim()
@@ -53,6 +57,7 @@ function loadSetup(): StoredSetup | null {
       hourlyRate,
       periodWeeks: Math.max(0.25, Math.min(52, parsed.periodWeeks)),
       over40Mult: over40,
+      breakMinutes: breakMins,
     };
   } catch {
     return null;
@@ -163,6 +168,7 @@ const defaultSetup: StoredSetup = {
   hourlyRate: String(getDefaultHourlyRate('national')),
   periodWeeks: 1,
   over40Mult: 1.25,
+  breakMinutes: 0,
 };
 
 function App() {
@@ -173,6 +179,7 @@ function App() {
   const [hourlyRate, setHourlyRate] = useState(() => loadSetup()?.hourlyRate ?? defaultSetup.hourlyRate);
   const [periodWeeks, setPeriodWeeks] = useState(() => loadSetup()?.periodWeeks ?? defaultSetup.periodWeeks);
   const [over40Mult, setOver40Mult] = useState(() => loadSetup()?.over40Mult ?? defaultSetup.over40Mult);
+  const [breakMinutes, setBreakMinutes] = useState(() => loadSetup()?.breakMinutes ?? defaultSetup.breakMinutes);
   const [shifts, setShifts] = useState<ShiftEntry[]>([]);
   const [newDate, setNewDate] = useState('');
   const [newClockIn, setNewClockIn] = useState('09:00');
@@ -189,8 +196,9 @@ function App() {
       hourlyRate,
       periodWeeks,
       over40Mult,
+      breakMinutes,
     });
-  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult]);
+  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult, breakMinutes]);
 
   const hourly = useMemo(() => {
     if (useAnnual && annualSalary) {
@@ -235,7 +243,7 @@ function App() {
 
   const addShift = () => {
     if (!newDate || !newClockIn || !newClockOut) return;
-    const breakMins = Math.max(0, parseInt(newBreakMinutes, 10) || 0);
+    const breakMins = newBreakMinutes === '' ? breakMinutes : Math.max(0, parseInt(newBreakMinutes, 10) || 0);
     const h = hoursFromClock(newClockIn, newClockOut, breakMins);
     if (h <= 0) return;
     setShifts((prev) => [
@@ -310,6 +318,17 @@ function App() {
                 onChange={(e) => setPeriodWeeks(parseFloat(e.target.value) || 1)}
               />
             </label>
+            <label>
+              <span>Default break (mins)</span>
+              <input
+                type="number"
+                min={0}
+                max={480}
+                value={breakMinutes}
+                onChange={(e) => setBreakMinutes(Math.max(0, Math.min(480, parseInt(e.target.value, 10) || 0)))}
+                aria-label="Default unpaid break minutes per shift"
+              />
+            </label>
           </div>
 
           <div className="rate-section">
@@ -372,7 +391,7 @@ function App() {
 
         <section className="hours-section">
           <h2>Hours worked</h2>
-          <p className="hours-hint">Add each shift with clock-in and clock-out. Overnight shifts are supported.</p>
+          <p className="hours-hint">Add each shift with clock-in and clock-out. Break uses your default unless you override. Overnight shifts supported.</p>
           <div className="add-shift">
             <label>
               <span>Date</span>
@@ -417,10 +436,10 @@ function App() {
                 type="number"
                 min={0}
                 max={480}
-                placeholder="0"
+                placeholder={breakMinutes > 0 ? `Default ${breakMinutes}` : '0'}
                 value={newBreakMinutes}
                 onChange={(e) => setNewBreakMinutes(e.target.value)}
-                aria-label="Unpaid break minutes"
+                aria-label="Unpaid break minutes (optional override)"
               />
             </label>
             <button type="button" className="add-shift-btn" onClick={addShift}>
