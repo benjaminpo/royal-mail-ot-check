@@ -54,7 +54,7 @@ const PARTTIME_PRESET: DayTimes = {
   sunday: { in: '10:00', out: '16:00' },
 };
 
-const defaultDayTimes = FULLTIME_PRESET;
+const defaultDayTimes = PARTTIME_PRESET;
 
 function dayTimesToFlat(d: DayTimes): Record<string, string> {
   const out: Record<string, string> = {};
@@ -128,7 +128,7 @@ function loadSetup(): StoredSetup | null {
     const breakMins = typeof parsed.breakMinutes === 'number'
       ? Math.max(0, Math.min(480, parsed.breakMinutes))
       : 15;
-    const dutyType: DutyType = parsed.dutyType === 'parttime' ? 'parttime' : 'fulltime';
+    const dutyType: DutyType = parsed.dutyType === 'fulltime' ? 'fulltime' : 'parttime';
     const monSatFallback = { in: isValidTime(parsed.standardClockIn) ? parsed.standardClockIn as string : DEFAULT_CLOCK_IN, out: isValidTime(parsed.standardClockOut) ? parsed.standardClockOut as string : DEFAULT_CLOCK_OUT };
     const dayTimes = flatToDayTimes(parsed, monSatFallback);
     const loc = parsed.location as 'national' | 'london';
@@ -258,7 +258,7 @@ const defaultSetup = {
   periodWeeks: 1,
   over40Mult: 1.25,
   breakMinutes: 15,
-  dutyType: 'fulltime' as DutyType,
+  dutyType: 'parttime' as DutyType,
   ...dayTimesToFlat(defaultDayTimes),
 } as StoredSetup;
 
@@ -278,8 +278,8 @@ function App() {
   });
   const [shifts, setShifts] = useState<ShiftEntry[]>([]);
   const [newDate, setNewDate] = useState('');
-  const [newClockIn, setNewClockIn] = useState(FULLTIME_PRESET.monday.in);
-  const [newClockOut, setNewClockOut] = useState(FULLTIME_PRESET.monday.out);
+  const [newClockIn, setNewClockIn] = useState(PARTTIME_PRESET.monday.in);
+  const [newClockOut, setNewClockOut] = useState(PARTTIME_PRESET.monday.out);
   const [newBreakMinutes, setNewBreakMinutes] = useState('');
   const [actualOTPaid, setActualOTPaid] = useState('');
 
