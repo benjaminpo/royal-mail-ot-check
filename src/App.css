@@ -455,6 +455,18 @@ select:focus {
   margin: 0;
 }
 
+.footer .buymeacoffee-btn {
+  display: inline-block;
+  margin-top: 1rem;
+  line-height: 0;
+}
+
+.footer .buymeacoffee-btn img {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
 @media (prefers-color-scheme: dark) {
   .app {
     --ink: #f0f0f0;

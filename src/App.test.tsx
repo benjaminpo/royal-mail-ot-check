@@ -37,21 +37,21 @@ describe('App', () => {
     expect(within(select).getByRole('option', { name: /London.*30h/i })).toBeInTheDocument();
   });
 
-  it('defaults to National and contracted 35h', () => {
+  it('defaults to London and contracted 30h', () => {
     render(<App />);
     const locationSelect = screen.getByRole('combobox', { name: /location/i });
-    expect(locationSelect).toHaveValue('national');
+    expect(locationSelect).toHaveValue('london');
     const contractedInput = screen.getByLabelText(/Contracted hours\/week/i);
-    expect(contractedInput).toHaveValue(35);
+    expect(contractedInput).toHaveValue(30);
   });
 
-  it('updates contracted hours when switching to London', async () => {
+  it('updates contracted hours when switching to National', async () => {
     const user = userEvent.setup();
     render(<App />);
     const locationSelect = screen.getByRole('combobox', { name: /location/i });
-    await user.selectOptions(locationSelect, 'london');
+    await user.selectOptions(locationSelect, 'national');
     const contractedInput = screen.getByLabelText(/Contracted hours\/week/i);
-    expect(contractedInput).toHaveValue(30);
+    expect(contractedInput).toHaveValue(35);
   });
 
   it('renders Actual OT paid input', () => {
@@ -69,10 +69,10 @@ describe('App', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const user = userEvent.setup();
     render(<App />);
-    await user.selectOptions(screen.getByRole('combobox', { name: /location/i }), 'london');
+    await user.selectOptions(screen.getByRole('combobox', { name: /location/i }), 'national');
     expect(setItem).toHaveBeenCalledWith(
       'royal-mail-ot-calculator-setup',
-      expect.stringContaining('"location":"london"')
+      expect.stringContaining('"location":"national"')
     );
   });
 
@@ -257,7 +257,7 @@ describe('App', () => {
 
   it('shows effective hourly rate when hourly rate is set', () => {
     render(<App />);
-    expect(screen.getByText(/Effective hourly rate: £13.06/)).toBeInTheDocument();
+    expect(screen.getByText(/Effective hourly rate: £15.50/)).toBeInTheDocument();
   });
 
   it('editing contracted hours updates the value', async () => {

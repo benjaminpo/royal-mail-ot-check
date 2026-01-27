@@ -221,11 +221,11 @@ function Results({ result }: { result: OTResult }) {
 }
 
 const defaultSetup = {
-  location: 'national',
-  contractedHours: getContractedHours('national'),
+  location: 'london',
+  contractedHours: getContractedHours('london'),
   useAnnual: false,
   annualSalary: '',
-  hourlyRate: String(getDefaultHourlyRate('national')),
+  hourlyRate: String(getDefaultHourlyRate('london')),
   periodWeeks: 1,
   over40Mult: 1.25,
   breakMinutes: 15,
@@ -619,6 +619,20 @@ function App() {
           For guidance only. OT rules can vary by contract. Refer to your manager or CWU rep if
           unsure.
         </p>
+        <a
+          href="https://buymeacoffee.com/benjaminpo"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="buymeacoffee-btn"
+          aria-label="Buy me a coffee"
+        >
+          <img
+            src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
+            alt="Buy Me A Coffee"
+            width={217}
+            height={60}
+          />
+        </a>
       </footer>
     </div>
   );
