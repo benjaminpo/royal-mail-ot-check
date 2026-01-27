@@ -155,6 +155,65 @@ select:focus {
   margin: 0 0 0.75rem;
 }
 
+.duty-type-section {
+  margin-top: 1.25rem;
+}
+
+.duty-type-section label {
+  max-width: 28rem;
+}
+
+.duty-type-section select {
+  width: 100%;
+}
+
+.day-times-section {
+  margin-top: 1.25rem;
+}
+
+.day-times-section h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+
+.day-times-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0 0 0.75rem;
+}
+
+.day-times-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.day-time-row {
+  display: grid;
+  grid-template-columns: 6rem 8rem 8rem;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.day-time-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.day-time-row input[type='time'] {
+  width: 100%;
+}
+
+.day-time-no-duty {
+  grid-column: span 2;
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
 .hours-hint {
   font-size: 0.9rem;
   color: var(--muted);

@@ -15,6 +15,75 @@ import './App.css';
 
 const SETUP_KEY = 'royal-mail-ot-calculator-setup';
 
+const DEFAULT_CLOCK_IN = '09:00';
+const DEFAULT_CLOCK_OUT = '17:00';
+
+function isValidTime(s: unknown): s is string {
+  if (typeof s !== 'string') return false;
+  return /^\d{1,2}:\d{2}$/.test(s.trim());
+}
+
+type DayKey = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
+const DAY_KEYS: DayKey[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+/** getDay() 0=Sun, 1=Mon, .. 6=Sat → DayKey */
+const DAY_KEY_BY_INDEX: DayKey[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+type DayTimes = Record<DayKey, { in: string; out: string }>;
+
+/** Full-time duty: Mon–Fri 07:14–14:20, Sat 06:49–13:53, Sun no duty */
+const FULLTIME_PRESET: DayTimes = {
+  monday: { in: '07:14', out: '14:20' },
+  tuesday: { in: '07:14', out: '14:20' },
+  wednesday: { in: '07:14', out: '14:20' },
+  thursday: { in: '07:14', out: '14:20' },
+  friday: { in: '07:14', out: '14:20' },
+  saturday: { in: '06:49', out: '13:53' },
+  sunday: { in: '', out: '' },
+};
+
+/** Part-time duty: Mon&Tue 09:15–14:20, Wed&Thu 09:05–15:00, Fri 09:20–14:50, Sat 08:23–13:53, Sun 10:00–16:00 */
+const PARTTIME_PRESET: DayTimes = {
+  monday: { in: '09:15', out: '14:20' },
+  tuesday: { in: '09:15', out: '14:20' },
+  wednesday: { in: '09:05', out: '15:00' },
+  thursday: { in: '09:05', out: '15:00' },
+  friday: { in: '09:20', out: '14:50' },
+  saturday: { in: '08:23', out: '13:53' },
+  sunday: { in: '10:00', out: '16:00' },
+};
+
+const defaultDayTimes = FULLTIME_PRESET;
+
+function dayTimesToFlat(d: DayTimes): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of DAY_KEYS) {
+    out[`${k}ClockIn`] = d[k].in;
+    out[`${k}ClockOut`] = d[k].out;
+  }
+  return out;
+}
+
+function flatToDayTimes(parsed: Record<string, unknown>, fallback?: { in: string; out: string }): DayTimes {
+  const fb = fallback ?? { in: DEFAULT_CLOCK_IN, out: DEFAULT_CLOCK_OUT };
+  return Object.fromEntries(
+    DAY_KEYS.map((k) => {
+      const rawIn = parsed[`${k}ClockIn`];
+      const rawOut = parsed[`${k}ClockOut`];
+      const inVal = rawIn === '' || rawIn === null || rawIn === undefined
+        ? ''
+        : (isValidTime(rawIn) ? (rawIn as string) : fb.in);
+      const outVal = rawOut === '' || rawOut === null || rawOut === undefined
+        ? ''
+        : (isValidTime(rawOut) ? (rawOut as string) : fb.out);
+      return [k, { in: inVal, out: outVal }];
+    })
+  ) as DayTimes;
+}
+
+type DutyType = 'fulltime' | 'parttime';
+
 interface StoredSetup {
   location: 'national' | 'london';
   contractedHours: number;
@@ -24,13 +93,28 @@ interface StoredSetup {
   periodWeeks: number;
   over40Mult: number;
   breakMinutes: number;
+  dutyType: DutyType;
+  mondayClockIn: string;
+  mondayClockOut: string;
+  tuesdayClockIn: string;
+  tuesdayClockOut: string;
+  wednesdayClockIn: string;
+  wednesdayClockOut: string;
+  thursdayClockIn: string;
+  thursdayClockOut: string;
+  fridayClockIn: string;
+  fridayClockOut: string;
+  saturdayClockIn: string;
+  saturdayClockOut: string;
+  sundayClockIn: string;
+  sundayClockOut: string;
 }
 
 function loadSetup(): StoredSetup | null {
   try {
     const raw = localStorage.getItem(SETUP_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredSetup & { monSatMult?: number; sundayMult?: number };
+    const parsed = JSON.parse(raw) as Record<string, unknown> & { location?: string; contractedHours?: number; periodWeeks?: number };
     if (
       typeof parsed?.location !== 'string' ||
       typeof parsed?.contractedHours !== 'number' ||
@@ -43,7 +127,10 @@ function loadSetup(): StoredSetup | null {
       : 1.25;
     const breakMins = typeof parsed.breakMinutes === 'number'
       ? Math.max(0, Math.min(480, parsed.breakMinutes))
-      : 0;
+      : 15;
+    const dutyType: DutyType = parsed.dutyType === 'parttime' ? 'parttime' : 'fulltime';
+    const monSatFallback = { in: isValidTime(parsed.standardClockIn) ? parsed.standardClockIn as string : DEFAULT_CLOCK_IN, out: isValidTime(parsed.standardClockOut) ? parsed.standardClockOut as string : DEFAULT_CLOCK_OUT };
+    const dayTimes = flatToDayTimes(parsed, monSatFallback);
     const loc = parsed.location as 'national' | 'london';
     const savedRate = typeof parsed.hourlyRate === 'string' ? parsed.hourlyRate : '';
     const hourlyRate = savedRate.trim()
@@ -58,7 +145,9 @@ function loadSetup(): StoredSetup | null {
       periodWeeks: Math.max(0.25, Math.min(52, parsed.periodWeeks)),
       over40Mult: over40,
       breakMinutes: breakMins,
-    };
+      dutyType,
+      ...dayTimesToFlat(dayTimes),
+    } as StoredSetup;
   } catch {
     return null;
   }
@@ -160,7 +249,7 @@ function Results({ result }: { result: OTResult }) {
   );
 }
 
-const defaultSetup: StoredSetup = {
+const defaultSetup = {
   location: 'national',
   contractedHours: getContractedHours('national'),
   useAnnual: false,
@@ -168,8 +257,10 @@ const defaultSetup: StoredSetup = {
   hourlyRate: String(getDefaultHourlyRate('national')),
   periodWeeks: 1,
   over40Mult: 1.25,
-  breakMinutes: 0,
-};
+  breakMinutes: 15,
+  dutyType: 'fulltime' as DutyType,
+  ...dayTimesToFlat(defaultDayTimes),
+} as StoredSetup;
 
 function App() {
   const [location, setLocation] = useState<'national' | 'london'>(() => loadSetup()?.location ?? defaultSetup.location);
@@ -180,10 +271,15 @@ function App() {
   const [periodWeeks, setPeriodWeeks] = useState(() => loadSetup()?.periodWeeks ?? defaultSetup.periodWeeks);
   const [over40Mult, setOver40Mult] = useState(() => loadSetup()?.over40Mult ?? defaultSetup.over40Mult);
   const [breakMinutes, setBreakMinutes] = useState(() => loadSetup()?.breakMinutes ?? defaultSetup.breakMinutes);
+  const [dutyType, setDutyType] = useState<DutyType>(() => loadSetup()?.dutyType ?? defaultSetup.dutyType);
+  const [dayTimes, setDayTimes] = useState<DayTimes>(() => {
+    const s = loadSetup();
+    return s ? flatToDayTimes(s as unknown as Record<string, unknown>) : defaultDayTimes;
+  });
   const [shifts, setShifts] = useState<ShiftEntry[]>([]);
   const [newDate, setNewDate] = useState('');
-  const [newClockIn, setNewClockIn] = useState('09:00');
-  const [newClockOut, setNewClockOut] = useState('17:00');
+  const [newClockIn, setNewClockIn] = useState(FULLTIME_PRESET.monday.in);
+  const [newClockOut, setNewClockOut] = useState(FULLTIME_PRESET.monday.out);
   const [newBreakMinutes, setNewBreakMinutes] = useState('');
   const [actualOTPaid, setActualOTPaid] = useState('');
 
@@ -197,8 +293,10 @@ function App() {
       periodWeeks,
       over40Mult,
       breakMinutes,
-    });
-  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult, breakMinutes]);
+      dutyType,
+      ...dayTimesToFlat(dayTimes),
+    } as StoredSetup);
+  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult, breakMinutes, dutyType, dayTimes]);
 
   const hourly = useMemo(() => {
     if (useAnnual && annualSalary) {
@@ -256,8 +354,8 @@ function App() {
       },
     ]);
     setNewDate('');
-    setNewClockIn('09:00');
-    setNewClockOut('17:00');
+    setNewClockIn(dayTimes.monday.in);
+    setNewClockOut(dayTimes.monday.out);
     setNewBreakMinutes('');
   };
 
@@ -268,7 +366,7 @@ function App() {
   return (
     <div className="app">
       <header className="header">
-        <h1>Royal Mail OT Calculator</h1>
+        <h1>Royal Mail OT Check</h1>
         <p className="tagline">Check for missing overtime</p>
       </header>
 
@@ -331,6 +429,57 @@ function App() {
             </label>
           </div>
 
+          <div className="duty-type-section">
+            <label>
+              <span>Duty type</span>
+              <select
+                value={dutyType}
+                onChange={(e) => {
+                  const v = e.target.value as DutyType;
+                  setDutyType(v);
+                  setDayTimes(v === 'parttime' ? PARTTIME_PRESET : FULLTIME_PRESET);
+                }}
+                aria-label="Full-time or part-time duty presets"
+              >
+                <option value="fulltime">Full-time (Mon–Fri 07:14–14:20, Sat 06:49–13:53, Sun no duty)</option>
+                <option value="parttime">Part-time (varies by day)</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="day-times-section">
+            <h3>Standard times by day</h3>
+            <p className="day-times-hint">Clock in / out used when you add a shift on that day. Pick a duty type above to apply a preset, or edit per day.</p>
+            <div className="day-times-grid">
+              {DAY_KEYS.map((day) => {
+                const noDuty = dayTimes[day].in === '' && dayTimes[day].out === '';
+                return (
+                  <div key={day} className="day-time-row">
+                    <span className="day-time-label">{day.charAt(0).toUpperCase() + day.slice(1)}</span>
+                    {noDuty ? (
+                      <span className="day-time-no-duty">No duty</span>
+                    ) : (
+                      <>
+                        <input
+                          type="time"
+                          value={dayTimes[day].in}
+                          onChange={(e) => setDayTimes((prev) => ({ ...prev, [day]: { ...prev[day], in: e.target.value } }))}
+                          aria-label={`${day} clock in`}
+                        />
+                        <input
+                          type="time"
+                          value={dayTimes[day].out}
+                          onChange={(e) => setDayTimes((prev) => ({ ...prev, [day]: { ...prev[day], out: e.target.value } }))}
+                          aria-label={`${day} clock out`}
+                        />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="rate-section">
             <label className="checkbox">
               <input
@@ -391,18 +540,26 @@ function App() {
 
         <section className="hours-section">
           <h2>Hours worked</h2>
-          <p className="hours-hint">Add each shift with clock-in and clock-out. Break uses your default unless you override. Overnight shifts supported.</p>
+          <p className="hours-hint">Add each shift; clock-in/out use that day’s standard times. Override as needed. Break uses your default. Overnight shifts supported.</p>
           <div className="add-shift">
             <label>
               <span>Date</span>
               <DatePicker
                 selected={newDate ? new Date(newDate + 'T12:00:00') : null}
                 onChange={(d: Date | null) => {
-                if (!d) { setNewDate(''); return; }
+                if (!d) {
+                  setNewDate('');
+                  setNewClockIn(dayTimes.monday.in);
+                  setNewClockOut(dayTimes.monday.out);
+                  return;
+                }
                 const y = d.getFullYear();
                 const m = String(d.getMonth() + 1).padStart(2, '0');
                 const day = String(d.getDate()).padStart(2, '0');
                 setNewDate(`${y}-${m}-${day}`);
+                const key = DAY_KEY_BY_INDEX[d.getDay()];
+                setNewClockIn(dayTimes[key].in);
+                setNewClockOut(dayTimes[key].out);
               }}
                 dateFormat="dd/MM/yyyy"
                 placeholderText="Pick date"

@@ -4,11 +4,15 @@ A small web app to help Royal Mail staff **check for missing overtime**: compare
 
 ## Features
 
-- **Your setup**: Location **National** (35h, £13.06/hr) or **London** (30h, £15.50/hr), contracted hours, pay period (weeks), hourly rate (or derived from annual salary). **Saved automatically** in your browser.
-- **OT multipliers**: Enhanced rate **×1.25** for any hours worked **over 40 per week** (configurable). Hours over contracted but ≤40/week at 1×.
-- **Hours worked**: Add shifts with **clock-in** and **clock-out** times (and optional unpaid break). Overnight shifts are supported. Each shift shows computed hours.
+- **Your setup** (saved in your browser):
+  - **Location**: National (35h, £13.06/hr) or London (30h, £15.50/hr), contracted hours, pay period (weeks).
+  - **Default break**: 15 minutes (or your own). Used when adding shifts unless you override.
+  - **Duty type**: **Full-time** (Mon–Fri 07:14–14:20, Sat 06:49–13:53, Sun no duty) or **Part-time** (Mon&Tue 09:15–14:20, Wed&Thu 09:05–15:00, Fri 09:20–14:50, Sat 08:23–13:53, Sun 10:00–16:00). Picking one fills “Standard times by day”; you can still edit per day.
+  - **Standard times by day**: Clock in/out for each weekday. Full-time Sunday can be left as “No duty.”
+  - **Pay**: Hourly rate or annual salary (to derive it), plus OT multiplier for hours **over 40/week** (default ×1.25).
+- **Hours worked**: Add shifts with **date** (calendar picker), **clock in/out** (pre-filled from that day’s standard times), and **break** (uses default or override). Overnight shifts supported.
 - **Actual OT paid**: Enter the OT amount from your payslip.
-- **Missing OT**: Highlights any shortfall (expected vs actual) and approximates unpaid hours. OT-by-day breakdown when you use multiple shifts.
+- **Missing OT**: Shows expected vs actual OT and highlights any shortfall, with an OT-by-day breakdown when you have multiple shifts.
 - **Cut-off reminder**: Note about monthly paid staff, PSP cut-offs, and OT appearing on the next payslip.
 
 ## Run locally
