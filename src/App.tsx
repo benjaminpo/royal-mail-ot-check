@@ -11,6 +11,8 @@ import {
   type OTSettings,
   type OTResult,
 } from './lib/otCalculations';
+import { DAY_KEYS, dayTimesToFlat, flatToDayTimes, type DayTimes } from './lib/dayTimes';
+import { isValidTime, parseStoredShifts, type StoredShift } from './lib/storage';
 import './App.css';
 
 const SETUP_KEY = 'royal-mail-ot-calculator-setup';
@@ -18,19 +20,8 @@ const SETUP_KEY = 'royal-mail-ot-calculator-setup';
 const DEFAULT_CLOCK_IN = '09:00';
 const DEFAULT_CLOCK_OUT = '17:00';
 
-function isValidTime(s: unknown): s is string {
-  if (typeof s !== 'string') return false;
-  return /^\d{1,2}:\d{2}$/.test(s.trim());
-}
-
-type DayKey = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
-
-const DAY_KEYS: DayKey[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-
 /** getDay() 0=Sun, 1=Mon, .. 6=Sat → DayKey */
-const DAY_KEY_BY_INDEX: DayKey[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-
-type DayTimes = Record<DayKey, { in: string; out: string }>;
+const DAY_KEY_BY_INDEX = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 
 /** Full-time duty: Mon–Fri 07:14–14:20, Sat 06:49–13:53, Sun no duty */
 const FULLTIME_PRESET: DayTimes = {
@@ -55,32 +46,6 @@ const PARTTIME_PRESET: DayTimes = {
 };
 
 const defaultDayTimes = PARTTIME_PRESET;
-
-function dayTimesToFlat(d: DayTimes): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const k of DAY_KEYS) {
-    out[`${k}ClockIn`] = d[k].in;
-    out[`${k}ClockOut`] = d[k].out;
-  }
-  return out;
-}
-
-function flatToDayTimes(parsed: Record<string, unknown>, fallback?: { in: string; out: string }): DayTimes {
-  const fb = fallback ?? { in: DEFAULT_CLOCK_IN, out: DEFAULT_CLOCK_OUT };
-  return Object.fromEntries(
-    DAY_KEYS.map((k) => {
-      const rawIn = parsed[`${k}ClockIn`];
-      const rawOut = parsed[`${k}ClockOut`];
-      const inVal = rawIn === '' || rawIn === null || rawIn === undefined
-        ? ''
-        : (isValidTime(rawIn) ? (rawIn as string) : fb.in);
-      const outVal = rawOut === '' || rawOut === null || rawOut === undefined
-        ? ''
-        : (isValidTime(rawOut) ? (rawOut as string) : fb.out);
-      return [k, { in: inVal, out: outVal }];
-    })
-  ) as DayTimes;
-}
 
 type DutyType = 'fulltime' | 'parttime';
 
@@ -108,6 +73,8 @@ interface StoredSetup {
   saturdayClockOut: string;
   sundayClockIn: string;
   sundayClockOut: string;
+  shifts: StoredShift[];
+  actualOTPaid: string;
 }
 
 function loadSetup(): StoredSetup | null {
@@ -136,6 +103,8 @@ function loadSetup(): StoredSetup | null {
     const hourlyRate = savedRate.trim()
       ? savedRate
       : String(getDefaultHourlyRate(loc));
+    const shifts = parseStoredShifts(parsed.shifts);
+    const actualOTPaid = typeof parsed.actualOTPaid === 'string' ? parsed.actualOTPaid : '';
     return {
       location: loc,
       contractedHours: Math.max(1, Math.min(60, parsed.contractedHours)),
@@ -147,6 +116,8 @@ function loadSetup(): StoredSetup | null {
       breakMinutes: breakMins,
       dutyType,
       ...dayTimesToFlat(dayTimes),
+      shifts,
+      actualOTPaid,
     } as StoredSetup;
   } catch {
     return null;
@@ -260,6 +231,8 @@ const defaultSetup = {
   breakMinutes: 15,
   dutyType: 'parttime' as DutyType,
   ...dayTimesToFlat(defaultDayTimes),
+  shifts: [] as StoredShift[],
+  actualOTPaid: '',
 } as StoredSetup;
 
 function App() {
@@ -276,12 +249,12 @@ function App() {
     const s = loadSetup();
     return s ? flatToDayTimes(s as unknown as Record<string, unknown>) : defaultDayTimes;
   });
-  const [shifts, setShifts] = useState<ShiftEntry[]>([]);
+  const [shifts, setShifts] = useState<ShiftEntry[]>(() => loadSetup()?.shifts ?? defaultSetup.shifts);
   const [newDate, setNewDate] = useState('');
   const [newClockIn, setNewClockIn] = useState(PARTTIME_PRESET.monday.in);
   const [newClockOut, setNewClockOut] = useState(PARTTIME_PRESET.monday.out);
   const [newBreakMinutes, setNewBreakMinutes] = useState('');
-  const [actualOTPaid, setActualOTPaid] = useState('');
+  const [actualOTPaid, setActualOTPaid] = useState(() => loadSetup()?.actualOTPaid ?? defaultSetup.actualOTPaid);
 
   useEffect(() => {
     saveSetup({
@@ -295,8 +268,10 @@ function App() {
       breakMinutes,
       dutyType,
       ...dayTimesToFlat(dayTimes),
+      shifts,
+      actualOTPaid,
     } as StoredSetup);
-  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult, breakMinutes, dutyType, dayTimes]);
+  }, [location, contractedHours, useAnnual, annualSalary, hourlyRate, periodWeeks, over40Mult, breakMinutes, dutyType, dayTimes, shifts, actualOTPaid]);
 
   const hourly = useMemo(() => {
     if (useAnnual && annualSalary) {

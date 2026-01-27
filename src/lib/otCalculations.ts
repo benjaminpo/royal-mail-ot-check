@@ -144,7 +144,7 @@ export function hoursFromClock(
   clockOut: string,
   breakMinutes = 0
 ): number {
-  let start = parseHM(clockIn);
+  const start = parseHM(clockIn);
   let end = parseHM(clockOut);
   if (end <= start) end += 24 * 60;
   const mins = Math.max(0, end - start - breakMinutes);

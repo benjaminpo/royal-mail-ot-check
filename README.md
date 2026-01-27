@@ -32,6 +32,14 @@ npm run build
 
 Output is in `dist/`. Serve with any static host.
 
+## Test
+
+```bash
+npm run test
+```
+
+Runs unit tests (Vitest) for the OT calculation logic: contracted hours, default rates, `hoursFromClock`, and `calculateOT` (plain vs enhanced OT, missing-OT detection, prorated periods). Use `npm run test:watch` for watch mode. Run `npm run test:coverage` for a coverage report (v8); output goes to the terminal and to `coverage/index.html`.
+
 ## Tech
 
 - React 19 + TypeScript + Vite. No backend; setup is stored in `localStorage`.
